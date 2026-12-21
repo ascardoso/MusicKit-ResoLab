@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicKit ResoLab</title>
+<style>
+:root{--bg:#14161a;--panel:#1b1e24;--panel2:#22262e;--line:#2e333d;--text:#e4e6ea;--dim:#9aa1ad;--accent:#e8a33d;--zero:#6ea0ff;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+#app{display:grid;height:max(100vh,720px);grid-template:auto minmax(0,1fr) / minmax(0,1fr) 300px}
+header{grid-column:1/3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:14px;margin:0 8px 0 0;white-space:nowrap}h1 span{color:var(--accent)}
+.gap{width:8px}header small{color:var(--dim)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#4a515e}.btn.on{background:#3a3323;border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#play{background:var(--accent);color:#1a1307;border-color:var(--accent);font-weight:600;width:84px}
+main{display:grid;grid-template:minmax(0,1fr) minmax(0,1fr) / minmax(0,1fr) minmax(0,1fr);padding:12px;gap:12px;min-height:0}
+section{display:flex;flex-direction:column;min-height:0}#s1{grid-row:1/3}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-height:28px}.head small{color:var(--dim);font-size:12px}.sp{flex:1}
+h2{font-size:13px;margin:0;white-space:nowrap}
+canvas{width:100%;flex:1 1 0;height:0;min-height:0;display:block;background:#101215;border:1px solid var(--line);border-radius:6px;touch-action:none}
+#plane{cursor:crosshair}#hill{cursor:grab}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+aside h2{margin-bottom:8px}
+label.s{display:grid;grid-template-columns:78px minmax(0,1fr) 62px;align-items:center;gap:8px;margin:5px 0;color:var(--dim)}
+label output{font-family:var(--mono);color:var(--text);text-align:right;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:12px}th{font-weight:500;color:var(--dim);text-align:left;padding:2px 4px}td{padding:2px 4px}td:first-child{white-space:nowrap;width:64px}
+td input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 5px;font-family:var(--mono)}td input:hover{border-color:#4a515e}
+.x{color:var(--accent);font-weight:700}.o{color:var(--zero);font-weight:700}.sel td{background:#262b34}
+p{color:var(--dim);font-size:12px;margin:8px 0 0}#said{color:#ef8f7a}
+@media(max-width:940px){#app{display:block;height:auto}main{display:block}section{height:380px;margin-bottom:12px}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>MusicKit <span>ResoLab</span></h1>
+    <button class="btn" id="play" title="Play or stop (space bar)">▶ Play</button>
+    <span class="gap"></span><small>Vowels:</small><span id="vowels" style="display:contents"></span>
+    <span class="gap"></span>
+    <button class="btn" id="none" title="Take all the filters away and hear the bare source">No filters</button><button class="btn" id="undo" title="Undo (⌘Z)">Undo</button><button class="btn" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+  </header>
+  <main>
+    <section id="s1"><div class="head"><h2>Filters</h2><small>Drag an <b class="x">✕</b> to boost a frequency, or an <b class="o">○</b> to cut one.</small></div><canvas id="plane" role="img" aria-label="The z-plane. Three poles, which boost, and three zeros, which cut, can be dragged. The table on the right has the same values."></canvas></section>
+    <section><div class="head"><h2>Spectrum</h2><small id="at">What comes out at each frequency</small><span class="sp"></span><button class="btn on" id="log" aria-pressed="true" title="Space the frequencies as the ear does">Octaves</button></div><canvas id="spec" role="img" aria-label="Level at each frequency after the filters"></canvas></section>
+    <section><div class="head"><h2>In 3D</h2><small>The white rim is the spectrum. Drag to turn.</small></div><canvas id="hill" role="img" aria-label="The filters as a landscape over half of the circle"></canvas></section>
+  </main>
+  <aside>
+    <div><h2>Source</h2>
+      <label class="s">Pitch <input id="pitch" type="range" min="28" max="76" step="1" value="45"><output></output></label>
+      <label class="s">Noise <input id="mix" type="range" min="0" max="100" step="1" value="3"><output></output></label>
+      <label class="s">Harmonics <input id="harm" type="range" min="1" max="200" step="1" value="200"><output></output></label>
+      <label class="s">Vibrato <input id="vib" type="range" min="0" max="100" step="1" value="25"><output></output></label>
+      <label class="s">Its speed <input id="rate" type="range" min="1" max="12" step=".1" value="5.2"><output></output></label>
+      <label class="s">Wander <input id="wander" type="range" min="0" max="100" step="1" value="25"><output></output></label>
+      <label class="s">Volume <input id="vol" type="range" min="-40" max="0" step="1" value="-8"><output></output></label>
+      <div class="row"><button class="btn on" id="soft" aria-pressed="true" title="Make the pulse less bright, as a voice is">Softer pulse</button></div></div>
+    <div><h2>Filter settings</h2><table><thead><tr><th></th><th>Hz</th><th title="How near the point is to the circle: 0 does nothing, 1 is on it">Strength</th></tr></thead><tbody id="rows"></tbody></table>
+      <p id="info"></p><p id="said" role="status"></p></div>
+  </aside>
+</div>
+<script>
+"use strict";
+// The sound: a pulse and noise, through three filters. Each has a pair of poles and a pair of zeros.
+class Reso {
+  constructor(sampleRate){ this.sampleRate=sampleRate; this.want=null; this.now=null; this.ph=0; this.vp=0; this.lp=0; this.rnd=0; this.goal=0; this.left=0; this.env=1e-6; this.seed=12345; this.st=[0,1,2].map(()=>[0,0]); this.c=[0,1,2].map(()=>[0,0,0,0]);
+  }
+  set(d){ this.want=d; if(!this.now) this.now=d.v.slice(); }
+  noise(){ this.seed=(Math.imul(this.seed,1664525)+1013904223)|0; return this.seed/2147483648; }
+  fill(o){ if(!this.want) return; const sampleRate=this.sampleRate, v=this.now, w=this.want.v, B=16, k=1-Math.exp(-B/(sampleRate*.02));
+    for(let i=0;i<o.length;i+=B){ for(let j=0;j<v.length;j++) v[j]+=(w[j]-v[j])*k;                 // everything glides, so nothing clicks
+      const [f0,pulse,noi,vib,rate,wander,soft,gain]=v;
+      for(let s=0;s<3;s++){ const p=8+s*4, c=this.c[s]; c[0]=-2*v[p+3]*Math.cos(2*Math.PI*v[p+2]/sampleRate); c[1]=v[p+3]**2; c[2]=-2*v[p+1]*Math.cos(2*Math.PI*v[p]/sampleRate); c[3]=v[p+1]**2; }
+      if((this.left-=B)<0){ this.goal=this.noise(); this.left=sampleRate*.12; } this.rnd+=(this.goal-this.rnd)*(1-Math.exp(-B/(sampleRate*.08)));
+      this.vp=(this.vp+rate*B/sampleRate)%1; const f=f0*(1+vib*Math.sin(2*Math.PI*this.vp)+wander*this.rnd), N=Math.max(1,Math.min(this.want.n,Math.floor(.49*sampleRate/f)));
+      for(let n=i;n<i+B&&n<o.length;n++){ this.ph=(this.ph+f/sampleRate)%1; const d=Math.sin(Math.PI*this.ph);
+        let x=Math.abs(d)<1e-6?N:(Math.sin((2*N+1)*Math.PI*this.ph)/d-1)/2;                      // the sum of N cosines
+        this.lp+=(x-this.lp)*(1-soft); x=this.lp*pulse+this.noise()*noi;
+        for(let s=0;s<3;s++){ const c=this.c[s], z=this.st[s], y=x+z[0]; z[0]=c[0]*x-c[2]*y+z[1]; z[1]=c[1]*x-c[3]*y; x=y; }
+        x*=gain; const a=Math.abs(x); this.env=a>this.env?a:this.env*.9996; o[n]=this.env>.9?x*.9/this.env:x; } }
+    if(!Number.isFinite(o[0])){ this.st=[0,1,2].map(()=>[0,0]); this.lp=0; this.env=1e-6; o.fill(0); } }
+}
+const $=s=>document.querySelector(s), FS=22050, NYQ=FS/2, TAU=2*Math.PI, TOP=.998, SOFT=.9;   // the original ran at 22,050 Hz too
+const NOTES=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+// Average formants of men's voices, from Peterson and Barney's measurements (1952).
+const VOWELS={beet:[270,2290,3010],bit:[390,1990,2550],bet:[530,1840,2480],bat:[660,1720,2410],father:[730,1090,2440],bought:[570,840,2410],foot:[440,1020,2240],boot:[300,870,2240],but:[640,1190,2390],bird:[490,1350,1690]};
+const width=r=>-Math.log(r)*FS/Math.PI, radius=bw=>Math.exp(-Math.PI*bw/FS);
+
+// ---------- three filters: poles P and zeros Z, each a frequency and a distance from the centre ----------
+const vowel=n=>({P:VOWELS[n].map((f,i)=>({f,r:radius([60,90,130][i])})),Z:[1000,3000,6000].map(f=>({f,r:0}))}), copy=F=>({P:F.P.map(p=>({...p})),Z:F.Z.map(p=>({...p}))});
+let F=vowel("father"), sel=["P",0], past=[], next=[], octaves=true, turn=3.4;
+function remember(){ past.push(copy(F)); if(past.length>200) past.shift(); next=[]; }
+function become(G){ remember(); F=G; show(); }
+function step(from,to){ if(!from.length) return; to.push(copy(F)); F=from.pop(); show(); }
+// How much the filters pass at the point (x, y) of the plane, squared.
+function power(x,y){ let g=1; for(let i=0;i<3;i++){ const z=F.Z[i],p=F.P[i],zx=z.r*Math.cos(TAU*z.f/FS),zy=z.r*Math.sin(TAU*z.f/FS),px=p.r*Math.cos(TAU*p.f/FS),py=p.r*Math.sin(TAU*p.f/FS);
+  g*=((x-zx)**2+(y-zy)**2)*((x-zx)**2+(y+zy)**2)/Math.max(1e-12,((x-px)**2+(y-py)**2)*((x-px)**2+(y+py)**2)); } return g; }
+const at=f=>power(Math.cos(TAU*f/FS),Math.sin(TAU*f/FS)), dB=g=>10*Math.log10(Math.max(g,1e-12));
+const isOn=b=>$(b).classList.contains("on"), val=i=>+$(i).value, pitch=()=>440*2**((val("#pitch")-69)/12), count=()=>Math.max(1,Math.min(val("#harm"),Math.floor(9000/pitch())));
+const softAt=f=>isOn("#soft")?(1-SOFT)**2/(1+SOFT*SOFT-2*SOFT*Math.cos(TAU*f/FS)):1;
+const levels=()=>{ const m=val("#mix")/100; return [Math.cos(m*Math.PI/2)*(isOn("#soft")?3:1),Math.sin(m*Math.PI/2)*3]; };
+// The gain that keeps the loudness about the same, whatever the filters do.
+function gain(){ const [p,n]=levels(), f=pitch(); let e=0,m=0; for(let k=1;k<=count();k++) e+=.5*p*p*at(k*f)*softAt(k*f); for(let i=0;i<400;i++) m+=at((i+.5)/400*NYQ); e+=n*n/3*m/400; return .12/Math.sqrt(Math.max(e,1e-9)); }
+
+// ---------- drawing ----------
+function setup(c){ const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight; if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); } const g=c.getContext("2d"); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h); g.font="11px -apple-system,sans-serif"; g.lineWidth=1; return [g,w,h]; }
+// The plane is stretched near the circle, where small moves matter most: a point at r is drawn at r to the fourth.
+const geo=()=>{ const c=$("#plane"), w=c.clientWidth, h=c.clientHeight; return {cx:w/2,cy:h/2,R:Math.max(20,Math.min(w,h)/2-34)}; };
+const place=(p,s=1)=>{ const {cx,cy,R}=geo(), a=TAU*p.f/FS, d=p.r**4*R; return [cx+d*Math.cos(a),cy-s*d*Math.sin(a)]; };
+const all=()=>["P","Z"].flatMap(t=>F[t].map((p,i)=>[t,i,p]));
+function drawPlane(){ const [g]=setup($("#plane")), {cx,cy,R}=geo(); g.strokeStyle="#262b34"; for(const f of [.33,.66]){ g.beginPath(); g.arc(cx,cy,R*f,0,TAU); g.stroke(); } g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke();
+  g.strokeStyle="#9aa1ad"; g.lineWidth=1.5; g.beginPath(); g.arc(cx,cy,R,0,TAU); g.stroke(); g.fillStyle="#9aa1ad"; g.textAlign="center"; g.textBaseline="middle";
+  for(let f=0;f<=11000;f+=1000){ const a=TAU*f/FS, x=Math.cos(a), y=-Math.sin(a); g.beginPath(); g.moveTo(cx+x*R,cy+y*R); g.lineTo(cx+x*(R+5),cy+y*(R+5)); g.stroke(); g.fillText(f?f/1000+"k":"0",cx+x*(R+17),cy+y*(R+15)); }
+  for(const s of [-1,1]) for(const [t,i,p] of all()){ const [x,y]=place(p,s), on=sel[0]===t&&sel[1]===i; g.globalAlpha=s<0?.35:1; g.strokeStyle=t==="P"?"#e8a33d":"#6ea0ff"; g.lineWidth=on?3.5:2.2; g.beginPath(); if(t==="P"){ g.moveTo(x-7,y-7); g.lineTo(x+7,y+7); g.moveTo(x+7,y-7); g.lineTo(x-7,y+7); } else g.arc(x,y,7,0,TAU); g.stroke(); if(s>0&&(p.r>.3||on)){ g.fillStyle=on?"#fff":"#c0c5ce"; { const {cx,cy}=geo(), d=Math.hypot(x-cx,y-cy)||1; g.fillText(i+1,x-(x-cx)/d*17+(d<2?14:0),y-(y-cy)/d*17); }; } }
+  g.globalAlpha=1; }
+const LO=60, xOf=(f,w)=>octaves?Math.log(Math.max(f,LO)/LO)/Math.log(NYQ/LO)*w:f/NYQ*w, fOf=(x,w)=>octaves?LO*(NYQ/LO)**(x/w):x/w*NYQ;
+function drawSpec(){ const [g,w,h]=setup($("#spec")), b=h-18, G=20*Math.log10(gain()), [p,n]=levels(), curve=[]; for(let x=0;x<=w;x++) curve.push(dB(at(fOf(x,w)))); let top=Math.max(...curve); const y=v=>8+(top-v)/60*(b-8);
+  g.textBaseline="alphabetic"; g.textAlign="center"; for(const f of octaves?[100,200,500,1000,2000,5000,10000]:[2000,4000,6000,8000,10000]){ const x=xOf(f,w); g.strokeStyle="#262b34"; g.beginPath(); g.moveTo(x,0); g.lineTo(x,b); g.stroke(); g.fillStyle="#9aa1ad"; g.fillText(f<1000?f:f/1000+"k",Math.min(x,w-14),h-5); }
+  g.textAlign="left"; for(const d of [-20,-40]){ g.strokeStyle="#262b34"; g.beginPath(); g.moveTo(0,y(top+d)); g.lineTo(w,y(top+d)); g.stroke(); g.fillStyle="#6f7785"; g.fillText(d+" dB",4,y(top+d)-3); }
+  if(p>.01){ g.strokeStyle="#46a58c"; g.lineWidth=2; const f=pitch(); let m=-1e9; const hs=[]; for(let k=1;k<=count();k++){ const v=dB(at(k*f)*softAt(k*f)); hs.push([k*f,v]); m=Math.max(m,v); } for(const [q,v] of hs){ const t=8+(m-v)/60*(b-8); if(t<b){ g.beginPath(); g.moveTo(xOf(q,w),b); g.lineTo(xOf(q,w),t); g.stroke(); } } }
+  g.strokeStyle="#e8a33d"; g.lineWidth=2; g.beginPath(); curve.forEach((v,x)=>g[x?"lineTo":"moveTo"](x,Math.min(b,y(v)))); g.stroke(); }
+function drawHill(){ const [g,w,h]=setup($("#hill")), A=130, D=18, c=Math.cos(turn), s=Math.sin(turn), pts=[], up=.016; let top=-1e9; for(let i=0;i<=300;i++) top=Math.max(top,dB(at(NYQ*(i/300)**1.6)));
+  for(let i=0;i<=D;i++) for(let j=0;j<=A;j++){ const d=i/D, r=d**.25, a=Math.PI*(j/A)**1.6, X=d*Math.cos(a), Y=d*Math.sin(a)-.45, v=Math.max(-60,Math.min(6,dB(power(r*Math.cos(a),r*Math.sin(a)))-top)), x=X*c-Y*s, z=X*s+Y*c; pts.push([x,-z*.5-v*up,z,v]); }
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]), x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys), k=Math.min((w-90)/(x1-x0),(h-56)/(y1-y0)); for(const p of pts){ p[0]=w/2+(p[0]-(x0+x1)/2)*k; p[1]=h/2-6+(p[1]-(y0+y1)/2)*k; }
+  const id=(i,j)=>pts[i*(A+1)+j], quads=[]; for(let i=0;i<D;i++) for(let j=0;j<A;j++){ const q=[id(i,j),id(i+1,j),id(i+1,j+1),id(i,j+1)]; quads.push([q.reduce((t,p)=>t+p[2],0),q.reduce((t,p)=>t+p[3],0)/4,q]); }
+  quads.sort((a,b)=>b[0]-a[0]); g.lineWidth=.5; g.lineJoin="round"; for(const [,v,q] of quads){ const t=(v+60)/66; g.fillStyle=`hsl(${215-180*t} ${45+25*t}% ${14+36*t}%)`; g.strokeStyle=`hsl(${215-180*t} 40% ${26+34*t}%)`; g.beginPath(); q.forEach((p,i)=>g[i?"lineTo":"moveTo"](p[0],p[1])); g.closePath(); g.fill(); g.stroke(); }
+  g.strokeStyle="#fff"; g.lineWidth=1.6; g.beginPath(); for(let j=0;j<=A;j++){ const p=id(D,j); g[j?"lineTo":"moveTo"](p[0],p[1]); } g.stroke(); g.fillStyle="#c0c5ce"; g.textAlign="center"; const l=id(D,0), r=id(D,A); for(const [t,p] of [["0 Hz",l],["11k",r]]) g.fillText(t,p[0]+(p[0]<w/2?-20:20),p[1]+4); }
+function rows(){ if(!$("#rows").children.length) $("#rows").innerHTML=all().map(([t,i])=>`<tr data-t="${t}" data-i="${i}"><td><span class="${t==="P"?"x":"o"}">${t==="P"?"✕":"○"}</span> ${t==="P"?"Boost":"Cut"} ${i+1}</td><td><input type="number" data-k="f" min="0" max="11025" step="10" aria-label="${t==="P"?"Boost":"Cut"} ${i+1}, frequency in hertz"></td><td><input type="number" data-k="r" min="0" max="${t==="P"?TOP:1}" step="0.005" aria-label="${t==="P"?"Boost":"Cut"} ${i+1}, strength"></td></tr>`).join("");
+  document.querySelectorAll("#rows tr").forEach(tr=>{ const p=F[tr.dataset.t][tr.dataset.i]; tr.classList.toggle("sel",tr.dataset.t===sel[0]&&+tr.dataset.i===sel[1]); for(const n of tr.querySelectorAll("input")) if(n!==document.activeElement||!typing) n.value=n.dataset.k==="f"?Math.round(p.f):+p.r.toFixed(4); });
+  const [t,i]=sel, p=F[t][i]; $("#info").textContent=p.r<.02?`${t==="P"?"Boost":"Cut"} ${i+1} does nothing at the centre. Drag it towards the circle.`:`${t==="P"?"Boost":"Cut"} ${i+1}: ${Math.round(p.f)} Hz, about ${Math.round(width(Math.min(p.r,.99999)))} Hz wide.`; }
+let typing=false, frame=0; function draw(){ frame||=requestAnimationFrame(()=>{ frame=0; drawPlane(); drawSpec(); drawHill(); rows(); }); }
+function show(){ $("#undo").disabled=!past.length; $("#redo").disabled=!next.length; const now=JSON.stringify(F); document.querySelectorAll("#vowels button").forEach(b=>b.classList.toggle("on",JSON.stringify(vowel(b.dataset.v))===now)); draw(); sound(); }
+
+// ---------- moving the points ----------
+let held=null; const spot=e=>{ const r=$("#plane").getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
+function nearest(x,y){ let best=null, d0=26; for(const [t,i,p] of all()) for(const s of [1,-1]){ const q=place(p,s), d=Math.hypot(q[0]-x,q[1]-y)-(t===sel[0]&&i===sel[1]?.5:0); if(d<d0){ d0=d; best=[t,i]; } } return best; }
+$("#plane").onpointerdown=e=>{ if(e.button) return; const n=nearest(...spot(e)); if(!n) return; e.target.setPointerCapture(e.pointerId); held=n; sel=n; remember(); show(); };
+$("#plane").onpointermove=e=>{ if(!held){ $("#plane").style.cursor=nearest(...spot(e))?"grab":"default"; return; } const [x,y]=spot(e), {cx,cy,R}=geo(), dx=x-cx, dy=Math.abs(y-cy), p=F[held[0]][held[1]], d=Math.min(1,Math.hypot(dx,dy)/R); p.r=Math.min(held[0]==="P"?TOP:1,d**.25); if(d<.0002) p.r=0; else p.f=Math.max(0,Math.min(NYQ,Math.atan2(dy,dx)/TAU*FS)); show(); };
+for(const t of ["pointerup","pointercancel"]) $("#plane").addEventListener(t,()=>{ held=null; });
+let grip=null; $("#hill").onpointerdown=e=>{ e.target.setPointerCapture(e.pointerId); grip=[e.clientX,turn]; }; $("#hill").onpointermove=e=>{ if(grip){ turn=grip[1]+(e.clientX-grip[0])*.008; draw(); } }; for(const t of ["pointerup","pointercancel"]) $("#hill").addEventListener(t,()=>{ grip=null; });
+$("#spec").onpointermove=e=>{ const r=e.target.getBoundingClientRect(), f=fOf(e.clientX-r.left,r.width); $("#at").textContent=`${Math.round(f)} Hz: the filters give ${dB(at(f)).toFixed(1)} dB`; }; $("#spec").onpointerleave=()=>$("#at").textContent="What comes out at each frequency";
+rows(); $("#rows").addEventListener("focusin",e=>{ const tr=e.target.closest("tr"); sel=[tr.dataset.t,+tr.dataset.i]; draw(); });
+$("#rows").addEventListener("change",e=>{ const n=e.target, tr=n.closest("tr"), t=tr.dataset.t, v=parseFloat(n.value); typing=false; if(isFinite(v)){ remember(); F[t][tr.dataset.i][n.dataset.k]=Math.max(0,Math.min(n.dataset.k==="f"?NYQ:t==="P"?TOP:1,v)); } show(); }); $("#rows").addEventListener("input",()=>typing=true);
+
+// ---------- buttons and sliders ----------
+$("#vowels").innerHTML=Object.keys(VOWELS).map(v=>`<button class="btn" data-v="${v}" title="The vowel in “${v}”">${v}</button>`).join(""); $("#vowels").onclick=e=>{ const v=e.target.dataset.v; if(v) become(vowel(v)); };
+$("#none").onclick=()=>{ const G=copy(F); for(const p of [...G.P,...G.Z]) p.r=0; become(G); }; $("#undo").onclick=()=>step(past,next); $("#redo").onclick=()=>step(next,past);
+const flip=b=>{ const v=$(b).classList.toggle("on"); $(b).setAttribute("aria-pressed",v); return v; }; $("#log").onclick=()=>{ octaves=flip("#log"); draw(); }; $("#soft").onclick=()=>{ flip("#soft"); show(); };
+function labels(){ const m=val("#pitch"), put=(i,t)=>$(i).nextElementSibling.textContent=t; put("#pitch",NOTES[m%12]+(Math.floor(m/12)-1)+" "+Math.round(pitch())); put("#mix",val("#mix")+"%"); put("#harm",count()); put("#vib",val("#vib")?(val("#vib")*.03).toFixed(1)+"%":"off"); put("#rate",val("#rate").toFixed(1)+" Hz"); put("#wander",val("#wander")?(val("#wander")*.04).toFixed(1)+"%":"off"); put("#vol",val("#vol")+" dB"); }
+document.querySelectorAll("label.s input").forEach(n=>n.oninput=()=>{ labels(); draw(); sound(); });
+
+// ---------- sound ----------
+let ctx=null, node=null, send=null, amp=null, on=false, starting=false;
+function values(){ const [p,n]=levels(); return [pitch(),p,n,val("#vib")*.0003,val("#rate"),val("#wander")*.0004,isOn("#soft")?SOFT:0,gain(),...[0,1,2].flatMap(i=>[F.P[i].f,F.P[i].r,F.Z[i].f,F.Z[i].r])]; }
+function sound(){ if(!node) return; send({v:values(),n:count()}); amp.gain.setTargetAtTime(on?10**(val("#vol")/20):0,ctx.currentTime,.02); }
+async function toggle(){ if(starting) return; if(!node){ starting=true; try{ ctx=new AudioContext({sampleRate:FS}); const code=Reso+`;registerProcessor("reso",class extends AudioWorkletProcessor{ constructor(){ super(); this.r=new Reso(sampleRate); this.port.onmessage=e=>this.r.set(e.data); } process(_,o){ this.r.fill(o[0][0]); return true; } });`;
+      try{ const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"})); await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url); node=new AudioWorkletNode(ctx,"reso",{numberOfInputs:0,outputChannelCount:[1]}); send=d=>node.port.postMessage(d); }
+      catch(_){ const r=new Reso(ctx.sampleRate); node=ctx.createScriptProcessor(1024,1,1); node.onaudioprocess=e=>r.fill(e.outputBuffer.getChannelData(0)); send=d=>r.set(d); }   // some browsers refuse the first way for a page opened from disk
+      amp=ctx.createGain(); amp.gain.value=0; node.connect(amp).connect(ctx.destination); $("#said").textContent=""; }
+    catch(e){ node=null; ctx?.close(); $("#said").textContent="This browser can’t make the sound. Try a current version of Chrome, Edge, Firefox or Safari."; console.error(e); return; } finally{ starting=false; } }
+  on=!on; if(on) ctx.resume(); $("#play").textContent=on?"■ Stop":"▶ Play"; sound(); }
+$("#play").onclick=toggle;
+document.addEventListener("keydown",e=>{ if(e.target.matches("input[type=number]")) return; if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?step(next,past):step(past,next); } else if(e.code==="Space"&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); if(!e.repeat) toggle(); } });
+document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.matches("button")) e.preventDefault(); });
+new ResizeObserver(draw).observe($("main")); labels(); show();
+</script>
+</body>
+</html>
