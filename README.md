@@ -2,7 +2,7 @@
 
 Shape a sound with filters and hear it change as you drag. It starts as a voice singing a vowel, because that is how a voice works: a buzz from the throat, shaped by the resonances of the mouth.
 
-To use it, download the folder and double-click `index.html`. There is nothing to install, and it works offline.
+**[Open it in your browser](https://ascardoso.github.io/MusicKit-ResoLab/)**. There is nothing to install. To use it offline, download the folder and double-click `index.html`. The other MusicKit programs are listed in [the MusicKit](https://github.com/ascardoso/MusicKit#try-it-in-your-browser).
 
 - **Filters**: the z-plane, a map of what the filters do. Going round the circle from the right is going up in frequency. An ✕ (a pole) boosts the frequencies near it, and an ○ (a zero) cuts them. The nearer to the circle, the stronger and narrower the effect. At the centre they do nothing. The fainter copies below are the mirror images that every such filter has.
 - **Spectrum**: the line is what the filters do at each frequency. The bars are the harmonics that come out.
