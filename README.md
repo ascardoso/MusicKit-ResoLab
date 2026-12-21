@@ -22,6 +22,8 @@ The space bar plays and stops. Undo is ⌘Z.
 
 The sound is made at 22,050 samples a second, as in the original, so nothing is higher than 11 kHz.
 
+To draw a waveform and use it in a score, try [MusicKit WaveEdit](https://github.com/ascardoso/MusicKit-WaveEdit).
+
 ## Credits and licence
 
 The idea comes from ResoLab, which Perry R. Cook wrote for the NeXT computer at Stanford's CCRMA in 1990. Daniel Culbert added the zeros. It is in the [MusicKit](https://github.com/leighsmith/MusicKit). This is a new program: it uses none of the original's code.
